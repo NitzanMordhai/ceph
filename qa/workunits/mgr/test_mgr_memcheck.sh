@@ -24,7 +24,9 @@ rbd bench --io-type write --io-total 4M mgr_memcheck/img
 ceph mgr self-test run
 ceph mgr self-test refleaks
 
-for m in balancer crash devicehealth iostat orchestrator prometheus telegraf telemetry
+# not devicehealth: smartctl always looks failed when the mons and OSDs run
+# under valgrind (--error-exitcode)
+for m in balancer crash iostat orchestrator prometheus telegraf telemetry
 do
     ceph mgr self-test module $m
 done

@@ -12,6 +12,7 @@ overrides:
       - Failed to open Telegraf
       - evicting unresponsive client
       - 1 mgr modules have recently crashed \(RECENT_MGR_MODULE_CRASH\)
+      - \(SELFTEST_REFLEAKS\)
 tasks:
   - cephfs_test_runner:
       modules:

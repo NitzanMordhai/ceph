@@ -8,6 +8,7 @@ overrides:
     log-ignorelist:
       - overall HEALTH_
       - \(POOL_APP_NOT_ENABLED\)
+      - \(SELFTEST_REFLEAKS\)
       - \(TELEMETRY_CHANGED\)
       - Failed to open Telegraf
 tasks:

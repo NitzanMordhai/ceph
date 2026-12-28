@@ -20,7 +20,8 @@ log = logging.getLogger(__name__)
 LATENCIES = {
     'mon': ['paxos.commit_latency'],
     'mgr': ['finisher-*.complete_latency'],
-    'osd': ['osd.op_r_latency', 'osd.op_w_latency',
+    # without the time in the op queue, which follows the load of the test
+    'osd': ['osd.op_r_process_latency', 'osd.op_w_process_latency',
             'bluestore.txc_commit_lat'],
 }
 
@@ -87,28 +88,33 @@ def format_table(daemons):
     return '\n'.join(lines)
 
 
-def _collect(ctx, cluster, job_seconds):
+def _collect(ctx, config, job_seconds):
+    cluster = config['cluster']
     manager = ctx.managers[cluster]
     daemons = {}
     for type_ in LATENCIES:
         is_type = misc.is_type(type_, cluster)
         for remote, roles in ctx.cluster.only(is_type).remotes.items():
             listing = remote.sh(['ps', '-ww', '-eo',
-                                 'etimes=,cputimes=,rss=,args='])
+                                 'etimes=,cputimes=,rss=,args='],
+                                quiet=True)
             for role in filter(is_type, roles):
                 id_ = misc.split_role(role)[2]
                 d = parse_ps(listing, type_, id_, cluster)
                 if d:
                     d['restarted'] = d['uptime_s'] < int(job_seconds)
+                d['perf'] = None
+                daemons['%s.%s' % (type_, id_)] = d
+                if type_ == 'osd' and config.get('crimson_compat'):
+                    # no 'perf dump', and it does not time its ops
+                    continue
                 try:
                     d['perf'] = json.loads(manager.admin_socket(
                         type_, id_, ['perf', 'dump'],
-                        timeout=30).stdout.getvalue())
+                        timeout=30, quiet=True).stdout.getvalue())
                 except Exception as e:
                     # e.g. an osd that the job stopped
                     log.info('no perf dump from %s: %s', role, e)
-                    d['perf'] = None
-                daemons['%s.%s' % (type_, id_)] = d
     return daemons
 
 
@@ -127,7 +133,7 @@ def collect(ctx, config, started_at):
         if ctx.ceph[cluster].thrashers:
             log.info('perf summary skipped, the job ran a thrasher')
             return
-        daemons = _collect(ctx, cluster, time.time() - started_at)
+        daemons = _collect(ctx, config, time.time() - started_at)
         log.info('perf summary of cluster %s:\n%s', cluster,
                  format_table(daemons))
         if ctx.archive is not None:

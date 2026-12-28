@@ -2008,11 +2008,13 @@ class CephManager:
                           service_type, service_id)
 
     def admin_socket(self, service_type, service_id,
-                     command, check_status=True, timeout=0, stdout=None):
+                     command, check_status=True, timeout=0, stdout=None,
+                     quiet=False):
         """
         Remotely start up ceph specifying the admin socket
         :param command: a list of words to use as the command
                         to the admin socket
+        :param quiet: keep the command's output out of the teuthology log
         """
         if stdout is None:
             stdout = StringIO()
@@ -2028,6 +2030,7 @@ class CephManager:
                 stdout=stdout,
                 wait=True,
                 check_status=check_status,
+                quiet=quiet,
             )
         if self.rook:
             assert False, 'not implemented'
@@ -2053,7 +2056,8 @@ class CephManager:
             args=args,
             stdout=stdout,
             wait=True,
-            check_status=check_status
+            check_status=check_status,
+            quiet=quiet,
             )
 
     def objectstore_tool(self, pool, options, args, **kwargs):

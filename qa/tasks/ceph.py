@@ -25,6 +25,7 @@ from paramiko import SSHException
 from tasks.ceph_manager import CephManager, write_conf, get_valgrind_args
 from tarfile import ReadError
 from tasks.cephfs.filesystem import MDSCluster, Filesystem
+from tasks import perf_summary
 from teuthology import misc as teuthology
 from teuthology import contextutil
 from teuthology import exceptions
@@ -2573,12 +2574,16 @@ def task(ctx, config):
     ]
 
     with contextutil.nested(*subtasks):
+        started_at = time.time()
         try:
             if config.get('wait-for-healthy', True):
                 healthy(ctx=ctx, config=dict(cluster=cluster_name))
 
             yield
         finally:
+            # before the scrub below, which is not part of the job's load
+            perf_summary.collect(ctx, config, started_at)
+
             # set pg_num_targets back to actual pg_num, so we don't have to
             # wait for pending merges (which can take a while!)
             if not config.get('skip_stop_pg_num_changes', True):
